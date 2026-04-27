@@ -1,0 +1,663 @@
+---
+title: "project"
+author: "Fascha Aryasa"
+date: "2024-11-18"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+install.packages("pls")
+```
+Question 1
+2.
+```{r}
+#load necessary libraries
+library(tidyverse)
+library(caret)
+
+#load the training dataset
+train_yelp <- read.csv("train_yelp.csv")
+
+#split the training dataset into a smaller training subset and validation subset
+set.seed(123)
+train_indices <- createDataPartition(train_yelp$stars, p = 0.8, list = FALSE)
+train_subset <- train_yelp[train_indices, ]  #80% for training
+validation_subset <- train_yelp[-train_indices, ]  #20% for validation
+
+#fit a linear regression model on the training subset
+model <- lm(stars ~ pronoun, data = train_subset)
+
+#display the summary of the model
+summary(model)
+
+#predict on the validation subset
+validation_predictions <- predict(model, newdata = validation_subset)
+
+#calculate the Mean Squared Error (MSE) on the validation subset
+validation_mse <- mean((validation_subset$stars - validation_predictions)^2)
+print(paste("Test MSE (on training data's validation subset):", validation_mse))
+```
+3.
+```{r}
+library(glmnet)
+train_yelp <- read.csv("train_yelp.csv")
+
+#prepare data for Ridge Regression
+x <- as.matrix(train_yelp[, -ncol(train_yelp)]) #predictors
+y <- train_yelp$stars #response
+
+#split data into training and validation subsets
+set.seed(123)
+train_indices <- createDataPartition(y, p = 0.8, list = FALSE)
+x_train <- x[train_indices, ]
+y_train <- y[train_indices]
+x_valid <- x[-train_indices, ]
+y_valid <- y[-train_indices]
+
+#perform Ridge Regression with cross-validation to choose lambda
+cv_ridge <- cv.glmnet(x_train, y_train, alpha = 0, nfolds = 10)
+
+#optimal lambda
+best_lambda <- cv_ridge$lambda.min
+print(paste("Optimal lambda:", best_lambda))
+
+#fit the Ridge Regression model using the optimal lambda
+ridge_model <- glmnet(x_train, y_train, alpha = 0, lambda = best_lambda)
+
+#predict on the validation set
+ridge_predictions <- predict(ridge_model, s = best_lambda, newx = x_valid)
+
+#calculate the Test MSE on the validation subset
+ridge_mse <- mean((y_valid - ridge_predictions)^2)
+print(paste("Test MSE on validation subset:", ridge_mse))
+
+#output all coefficients from the model
+ridge_coefficients <- as.matrix(coef(ridge_model, s = best_lambda))
+print("Coefficients for Ridge Regression:")
+print(ridge_coefficients)
+
+#number of non-zero coefficients
+non_zero_coefficients <- sum(ridge_coefficients != 0)
+print(paste("Number of non-zero coefficients:", non_zero_coefficients))
+```
+4.
+```{r}
+train_yelp <- read.csv("train_yelp.csv")
+
+#prepare data for Lasso Regression
+x <- as.matrix(train_yelp[, -ncol(train_yelp)]) #predictors
+y <- train_yelp$stars #response
+
+#split data into training and validation subsets
+set.seed(123)
+train_indices <- createDataPartition(y, p = 0.8, list = FALSE)
+x_train <- x[train_indices, ]
+y_train <- y[train_indices]
+x_valid <- x[-train_indices, ]
+y_valid <- y[-train_indices]
+
+#perform Lasso Regression with cross-validation to choose lambda
+cv_lasso <- cv.glmnet(x_train, y_train, alpha = 1, nfolds = 10)
+
+#optimal lambda
+best_lambda <- cv_lasso$lambda.min
+print(paste("Optimal lambda:", best_lambda))
+
+#fit the Lasso Regression model using the optimal lambda
+lasso_model <- glmnet(x_train, y_train, alpha = 1, lambda = best_lambda)
+
+#predict on the validation set
+lasso_predictions <- predict(lasso_model, s = best_lambda, newx = x_valid)
+
+#calculate the Test MSE on the validation subset
+lasso_mse <- mean((y_valid - lasso_predictions)^2)
+print(paste("Test MSE on validation subset:", lasso_mse))
+
+#output all coefficients from the Lasso model
+lasso_coefficients <- as.matrix(coef(lasso_model, s = best_lambda))
+print("Coefficients for Lasso Regression:")
+print(lasso_coefficients)
+
+#number of non-zero coefficients
+non_zero_coefficients <- sum(lasso_coefficients != 0)
+print(paste("Number of non-zero coefficients:", non_zero_coefficients))
+```
+5.
+```{r}
+#load necessary libraries
+library(pls)
+
+#load the training dataset
+train_yelp <- read.csv("train_yelp.csv")
+
+#prepare data for PCR
+x <- as.matrix(train_yelp[, -ncol(train_yelp)]) #predictors
+y <- train_yelp$stars #response
+
+#split data into training and validation subsets
+set.seed(123)
+train_indices <- createDataPartition(y, p = 0.8, list = FALSE)
+x_train <- x[train_indices, ]
+y_train <- y[train_indices]
+x_valid <- x[-train_indices, ]
+y_valid <- y[-train_indices]
+
+#fit PCR model with cross-validation on training data
+pcr_model <- pcr(y_train ~ x_train, scale = TRUE, validation = "CV")
+
+#summary of the PCR model
+summary(pcr_model)
+
+#determine the optimal number of components (M)
+validationplot(pcr_model, val.type = "MSEP") #plot cross-validated MSE
+optimal_M <- which.min(MSEP(pcr_model)$val[1, , ])  #identify M with minimum MSEP
+print(paste("Optimal number of components (M):", optimal_M))
+
+#predict on the validation set using the optimal number of components
+pcr_predictions <- predict(pcr_model, newdata = x_valid, ncomp = optimal_M)
+
+#calculate the Test MSE on the validation subset
+pcr_mse <- mean((y_valid - pcr_predictions)^2)
+print(paste("Test MSE on validation subset with M =", optimal_M, ":", pcr_mse))
+```
+6.
+```{r}
+train_yelp <- read.csv("train_yelp.csv")
+
+#prepare data for PLS
+x <- as.matrix(train_yelp[, -ncol(train_yelp)]) #predictors
+y <- train_yelp$stars #response
+
+#split data into training and validation subsets
+set.seed(123)
+train_indices <- createDataPartition(y, p = 0.8, list = FALSE)
+x_train <- x[train_indices, ]
+y_train <- y[train_indices]
+x_valid <- x[-train_indices, ]
+y_valid <- y[-train_indices]
+
+#fit PLS model with cross-validation
+pls_model <- plsr(y_train ~ x_train, scale = TRUE, validation = "CV")
+
+#summary of the PLS model
+summary(pls_model)
+
+#determine the optimal number of components (M)
+validationplot(pls_model, val.type = "MSEP") #plot cross-validated MSE
+optimal_M <- which.min(MSEP(pls_model)$val[1, , ]) #identify M with minimum MSEP
+print(paste("Optimal number of components (M) in PLS:", optimal_M))
+
+#predict on the validation set using the optimal number of components
+pls_predictions <- predict(pls_model, newdata = x_valid, ncomp = optimal_M)
+
+#calculate the Test MSE on the validation subset
+pls_mse <- mean((y_valid - pls_predictions)^2)
+print(paste("Test MSE on validation subset with M =", optimal_M, ":", pls_mse))
+```
+8.
+```{r}
+train_yelp <- read.csv("train_yelp.csv")
+test_yelp <- read.csv("test_yelp.csv")
+
+#prepare predictors and response for training and testing
+x_train <- as.matrix(train_yelp[, -ncol(train_yelp)])
+y_train <- train_yelp$stars
+x_test <- as.matrix(test_yelp[, -ncol(test_yelp)])
+y_test <- test_yelp$stars
+
+#1. Linear Regression
+linear_model <- lm(y_train ~ x_train)
+linear_preds <- predict(linear_model, newdata = data.frame(x_train = x_test))
+linear_mse <- mean((y_test - linear_preds)^2)
+print(paste("Linear Regression MSE:", linear_mse))
+
+#2. Ridge Regression
+ridge_model <- cv.glmnet(x_train, y_train, alpha = 0)
+ridge_lambda <- ridge_model$lambda.min
+ridge_preds <- predict(ridge_model, s = ridge_lambda, newx = x_test)
+ridge_mse <- mean((y_test - ridge_preds)^2)
+print(paste("Ridge Regression MSE:", ridge_mse))
+
+#3. Lasso Regression
+lasso_model <- cv.glmnet(x_train, y_train, alpha = 1)
+lasso_lambda <- lasso_model$lambda.min
+lasso_preds <- predict(lasso_model, s = lasso_lambda, newx = x_test)
+lasso_mse <- mean((y_test - lasso_preds)^2)
+print(paste("Lasso Regression MSE:", lasso_mse))
+
+#4. Principal Component Regression (PCR)
+pcr_model <- pcr(y_train ~ x_train, scale = TRUE, validation = "none")
+pcr_preds <- predict(pcr_model, newdata = x_test, ncomp = 72) #using 72 components from analysis
+pcr_mse <- mean((y_test - pcr_preds)^2)
+print(paste("PCR MSE:", pcr_mse))
+
+#5. Partial Least Squares (PLS)
+pls_model <- plsr(y_train ~ x_train, scale = TRUE, validation = "none")
+pls_preds <- predict(pls_model, newdata = x_test, ncomp = 49) #using 49 components from analysis
+pls_mse <- mean((y_test - pls_preds)^2)
+print(paste("PLS MSE:", pls_mse))
+```
+Question 2
+```{r}
+install.packages("leaps")
+```
+1.
+```{r}
+library(leaps)
+train_data <- read.csv("train_yelp.csv")
+
+#define the formula for regression, using 'stars' as the dependent variable
+formula <- as.formula(paste("stars ~", paste(names(train_data)[!names(train_data) %in% "stars"], collapse = "+")))
+
+#perform best subset selection with limited nvmax (e.g., max of 5 predictors)
+best_subset <- regsubsets(formula, data = train_data, nvmax = 5, really.big = TRUE)
+
+best_subset_summary <- summary(best_subset)
+
+#view the best models for each number of predictors
+best_subset_summary$which
+
+#plot model selection criteria
+plot(best_subset, scale = "adjr2") #Adjusted R^2
+plot(best_subset, scale = "Cp")    #Mallows' Cp
+plot(best_subset, scale = "bic")   #Bayesian Information Criterion
+
+#identify the best model
+cat("Adjusted R-squared values for each model size:\n", best_subset_summary$adjr2, "\n")
+cat("Variables included in the best model:\n", names(which(best_subset_summary$which[which.max(best_subset_summary$adjr2), ])), "\n")
+```
+2.
+```{r}
+train_yelp <- read.csv("train_yelp.csv")
+x <- train_yelp[, -ncol(train_yelp)] #predictors
+y <- train_yelp$stars #response
+
+#compute correlation matrix
+cor_matrix <- cor(x, use = "pairwise.complete.obs")
+
+#identify highly correlated variables (absolute correlation > 0.9)
+highly_correlated <- which(abs(cor_matrix) > 0.9 & row(cor_matrix) != col(cor_matrix), arr.ind = TRUE)
+
+#remove one variable from each pair of highly correlated variables
+to_remove <- unique(highly_correlated[, 2]) #remove second variable in each correlated pair
+x_reduced <- x[, -to_remove]
+
+#combine reduced predictors with the response
+reduced_data <- data.frame(y, x_reduced)
+
+#perform forward stepwise selection
+forward_selection <- regsubsets(y ~ ., data = reduced_data, nvmax = 10, method = "forward")
+
+#summary of the forward stepwise selection model
+forward_summary <- summary(forward_selection)
+
+#identify the optimal number of predictors using Mallow's Cp
+optimal_model <- which.min(forward_summary$cp)
+print(paste("Optimal number of predictors based on Mallow's Cp:", optimal_model))
+
+#display the selected variables for the optimal model
+selected_variables <- names(coef(forward_selection, optimal_model))
+print("Selected variables:")
+print(selected_variables)
+
+#write down the selected model equation
+selected_model_coefficients <- coef(forward_selection, optimal_model)
+print("Selected model coefficients:")
+print(selected_model_coefficients)
+
+#construct the model equation
+model_equation <- paste("y =", paste(names(selected_model_coefficients), round(selected_model_coefficients, 3), collapse = " + "))
+print("Model Equation:")
+print(model_equation)
+```
+3. 
+```{r}
+train_yelp <- read.csv("train_yelp.csv")
+
+#prepare predictors and response for forward stepwise selection
+x <- train_yelp[, -ncol(train_yelp)] #predictors
+y <- train_yelp$stars #response
+
+#perform forward stepwise selection
+forward_selection_bic <- regsubsets(y ~ ., data = train_yelp, nvmax = 10, method = "forward")
+
+#summary of the forward selection model
+forward_summary_bic <- summary(forward_selection_bic)
+
+#identify the optimal number of predictors using BIC
+optimal_model_bic <- which.min(forward_summary_bic$bic)
+print(paste("Optimal number of predictors based on BIC:", optimal_model_bic))
+
+#display the selected variables for the optimal model
+selected_variables_bic <- names(coef(forward_selection_bic, optimal_model_bic))
+print("Selected variables based on BIC:")
+print(selected_variables_bic)
+
+#write down the selected model equation
+selected_model_coefficients_bic <- coef(forward_selection_bic, optimal_model_bic)
+print("Selected model coefficients based on BIC:")
+print(selected_model_coefficients_bic)
+
+#construct the model equation
+model_equation_bic <- paste("y =", paste(names(selected_model_coefficients_bic), round(selected_model_coefficients_bic, 3), collapse = " + "))
+print("Model Equation based on BIC:")
+print(model_equation_bic)
+```
+Question 3
+1.
+```{r}
+train_data <- read.csv("train_yelp.csv")
+
+#extract the last 72 columns (LIWC features)
+liwc_features <- train_data[, (ncol(train_data) - 71):ncol(train_data)]
+
+#ensure there are no missing values
+liwc_features <- na.omit(liwc_features)
+
+#standardize the data
+liwc_features_scaled <- scale(liwc_features)
+
+#perform PCA using the prcomp function
+pcout <- prcomp(liwc_features_scaled, center = TRUE, scale. = TRUE)
+
+#display the elements of the prcomp output
+names(pcout)
+```
+5.
+```{r}
+library(ggplot2)
+biplot(pcout, scale = 0, main = "PCA Biplot")
+```
+9.
+```{r}
+#compute variance explained by each principal component
+variances <- (pcout$sdev)^2
+total_variance <- sum(variances)
+
+#compute proportion of variance explained by the first three PCs
+proportion_variance <- variances[1:3] / total_variance
+
+#compute cumulative proportion of variance explained by the first three PCs
+cumulative_variance <- sum(proportion_variance)
+
+proportion_variance
+cumulative_variance
+```
+10. (i)
+```{r}
+library(cluster)
+train_data <- read.csv("train_yelp.csv")
+
+#use the last 72 columns (LIWC features) as the clustering data
+data <- train_data[, (ncol(train_data) - 71):ncol(train_data)]
+
+#scale the data for clustering
+scaled_data <- scale(data)
+
+#perform hierarchical clustering with different linkage methods
+hc.comp <- hclust(dist(scaled_data), method = "complete")
+hc.avg <- hclust(dist(scaled_data), method = "average")
+hc.sgl <- hclust(dist(scaled_data), method = "single")
+
+par(mfrow = c(1, 3))
+plot(hc.comp, main = "Complete Linkage", sub = "", xlab = "", ylab = "Height")
+plot(hc.avg, main = "Average Linkage", sub = "", xlab = "", ylab = "Height")
+plot(hc.sgl, main = "Single Linkage", sub = "", xlab = "", ylab = "Height")
+```
+10. (ii)
+```{r}
+#cut tree into 3 clusters based on complete linkage
+clusters <- cutree(hc.comp, k = 3)
+
+#add star ratings to the data for analysis, replace with the actual column name for star ratings
+train_data$cluster <- clusters
+train_data$star <- train_data$star
+
+#analyze clusters
+table(train_data$cluster, train_data$star)
+
+#label clusters as "good", "average", or "bad"
+cluster_labels <- sapply(unique(clusters), function(cluster) {
+  ratings <- train_data$star[train_data$cluster == cluster]
+  if (mean(ratings) >= 4) return("good")
+  if (mean(ratings) >= 2) return("average")
+  return("bad")
+})
+
+cluster_labels
+```
+11. (ii)
+```{r}
+library(stats)
+scaled_data <- scale(data)
+
+#perform 3-means clustering with 4 random initializations
+set.seed(123)
+kmeans_result <- kmeans(scaled_data, centers = 3, nstart = 4)
+
+print(kmeans_result$centers) #cluster centroids
+print(table(kmeans_result$cluster)) #cluster sizes
+```
+Question 4
+1.
+```{r}
+library(MASS)
+library(tidyverse)
+
+train_data <- read.csv("train_yelp.csv")
+test_data <- read.csv("test_yelp.csv")
+
+#ensure the star rating is a factor (categorical variable)
+train_data$stars <- as.factor(train_data$stars)
+test_data$stars <- as.factor(test_data$stars)
+
+#check for missing values in train data
+sum(is.na(train_data))
+
+#perform Linear Discriminant Analysis (LDA)
+lda_model <- lda(stars ~ ., data = train_data)
+print(lda_model)
+
+#predict on test data
+lda_predictions <- predict(lda_model, newdata = test_data)
+
+#evaluate the model's performance
+confusion_matrix <- table(predicted = lda_predictions$class, actual = test_data$stars)
+print(confusion_matrix)
+```
+2.
+```{r}
+train_data <- read.csv("train_yelp.csv")
+test_data <- read.csv("test_yelp.csv")
+
+pca <- prcomp(train_data[, -ncol(train_data)], scale. = TRUE)
+explained_variance <- cumsum(pca$sdev^2) / sum(pca$sdev^2)
+print(explained_variance)
+
+M <- which(explained_variance >= 0.95)[1]
+Z_train <- pca$x[, 1:M]
+
+Z_train <- as.data.frame(Z_train)
+Z_train$stars <- as.factor(train_data$stars)
+
+Z_test <- as.data.frame(predict(pca, newdata = test_data[, -ncol(test_data)])[, 1:M])
+Z_test$stars <- as.factor(test_data$stars)
+
+#perform LDA on the reduced dataset
+lda_model <- lda(stars ~ ., data = Z_train)
+
+#make predictions on the test set
+lda_predictions <- predict(lda_model, newdata = Z_test)
+
+#construct the confusion matrix
+conf_matrix <- confusionMatrix(data = lda_predictions$class, reference = Z_test$stars)
+print(conf_matrix)
+```
+3.
+```{r}
+#perform QDA on the dimension-reduced dataset (using PCA-transformed data)
+qda_model <- qda(stars ~ ., data = Z_train)
+
+#make predictions on the test set
+qda_predictions <- predict(qda_model, newdata = Z_test)
+
+#construct the confusion matrix
+conf_matrix_qda <- confusionMatrix(data = qda_predictions$class, reference = Z_test$stars)
+
+print(conf_matrix_qda)
+```
+4.
+```{r}
+library(e1071) #for Naive Bayes
+
+#fit the Naive Bayes model on the dimension-reduced training data
+nb_model <- naiveBayes(stars ~ ., data = Z_train)
+
+#make predictions on the test data
+nb_predictions <- predict(nb_model, newdata = Z_test)
+
+#construct the confusion matrix
+conf_matrix_nb <- confusionMatrix(data = nb_predictions, reference = Z_test$stars)
+
+print(conf_matrix_nb)
+```
+5.
+```{r}
+library(class) #for KNN
+
+#prepare training and test data
+train_features <- Z_train[, -ncol(Z_train)] #exclude target variable
+train_labels <- Z_train$stars
+test_features <- Z_test[, -ncol(Z_test)]
+test_labels <- Z_test$stars
+
+#determine the optimal K using cross-validation
+set.seed(123)
+k_values <- seq(1, 20, by = 2) #try odd values of K
+error_rates <- sapply(k_values, function(k) {
+  predictions <- knn(train = train_features, test = train_features, cl = train_labels, k = k)
+  mean(predictions != train_labels) #calculate error rate
+})
+optimal_k <- k_values[which.min(error_rates)]
+print(paste("Optimal K:", optimal_k))
+
+#train and evaluate the KNN model with the optimal K
+knn_predictions <- knn(train = train_features, test = test_features, cl = train_labels, k = optimal_k)
+
+#construct the confusion matrix
+conf_matrix_knn <- confusionMatrix(data = knn_predictions, reference = test_labels)
+
+print(conf_matrix_knn)
+```
+6.
+```{r}
+library(nnet) #for multinomial logistic regression
+
+train_data <- read.csv("train_yelp.csv")
+test_data <- read.csv("test_yelp.csv")
+
+#ensure the target variable 'stars' is a factor
+train_data$stars <- as.factor(train_data$stars)
+test_data$stars <- as.factor(test_data$stars)
+
+#fit a multinomial logistic regression model using the 'pronoun' predictor
+model <- multinom(stars ~ pronoun, data = train_data)
+
+#display the model summary and interpret the coefficient for 'pronoun'
+summary(model)
+
+#make predictions on the test data
+predictions <- predict(model, newdata = test_data)
+
+#confusion matrix
+conf_matrix <- confusionMatrix(predictions, test_data$stars)
+print(conf_matrix)
+```
+8.
+```{r}
+library(glmnet)
+train_data <- read.csv("train_yelp.csv")
+test_data <- read.csv("test_yelp.csv")
+
+#ensure the target variable is a factor (for classification tasks)
+y_train <- as.factor(train_data$stars)
+y_test <- as.factor(test_data$stars)
+
+#fit Ridge Logistic Regression with 10-fold cross-validation
+cv_ridge <- cv.glmnet(
+  X_train, 
+  y_train, 
+  alpha = 0, # Ridge penalty
+  family = "multinomial", 
+  type.measure = "class", 
+  nfolds = 10
+)
+
+#best lambda
+best_lambda <- cv_ridge$lambda.min
+
+#fit the model using the best lambda
+ridge_model <- glmnet(
+  X_train, 
+  y_train, 
+  alpha = 0, 
+  family = "multinomial", 
+  lambda = best_lambda
+)
+
+#predict on the test set
+predictions <- predict(ridge_model, X_test, type = "class")
+
+#calculate test error rate
+test_error_rate <- mean(predictions != y_test)
+
+#count non-zero coefficients
+non_zero_coefficients <- sum(sapply(coef(ridge_model), function(x) sum(x != 0)))
+
+cat("Test Error Rate:", test_error_rate, "\n")
+cat("Number of Non-Zero Coefficients:", non_zero_coefficients, "\n")
+cat("Best Lambda:", best_lambda, "\n")
+```
+9.
+```{r}
+library(glmnet)
+y_train <- as.factor(train_data$stars)
+y_test <- as.factor(test_data$stars)
+
+#fit LASSO Logistic Regression with 10-fold cross-validation
+cv_lasso <- cv.glmnet(
+  as.matrix(train_data[, -which(names(train_data) == "stars")]), 
+  y_train,
+  alpha = 1, #LASSO penalty
+  family = "multinomial",
+  type.measure = "class",
+  nfolds = 10
+)
+
+#get the best lambda value
+best_lambda <- cv_lasso$lambda.min
+
+#fit the model using the best lambda
+lasso_model <- glmnet(
+  as.matrix(train_data[, -which(names(train_data) == "stars")]), 
+  y_train,
+  alpha = 1,
+  family = "multinomial",
+  lambda = best_lambda
+)
+
+#predict on the test set
+predictions <- predict(lasso_model, as.matrix(test_data[, -which(names(test_data) == "stars")]), type = "class")
+
+#calculate test error rate
+test_error_rate <- mean(predictions != y_test)
+
+#count the number of non-zero coefficients
+non_zero_coefficients <- sum(sapply(coef(lasso_model), function(x) sum(x != 0)))
+
+cat("Test Error Rate:", test_error_rate, "\n")
+cat("Number of Non-Zero Coefficients:", non_zero_coefficients, "\n")
+cat("Best Lambda:", best_lambda, "\n")
+```
